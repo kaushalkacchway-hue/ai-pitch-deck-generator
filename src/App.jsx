@@ -33,20 +33,24 @@ function App(){
   const update = (key,value) => setSlides(old=>old.map((s,i)=>i===active?{...s,[key]:value}:s));
   const generate = async () => {
     setGenerating(true);
-    // Local demo generator: creates a coherent editable deck without requiring credentials.
-    await new Promise(resolve=>setTimeout(resolve,900));
-    const name = company.trim() || 'Your startup';
-    const topic = brief.trim() || 'A new solution for a meaningful customer problem';
-    const next = initialSlides.map((s,i)=>({...s,
-      title: i===0 ? `${name}:\nA better way forward.` : s.title,
-      body: i===0 ? topic : s.body,
-      note: s.note
-    }));
-    next[1].bullets = ['Customers struggle with the status quo','Current options create friction, cost or lost opportunity','The problem is frequent, urgent and worth solving'];
-    next[2].bullets = [`A focused solution for: ${topic.slice(0,92)}`,'A delightful experience built around customer needs','A clear path from first value to long-term adoption'];
-    next[9].metricLabel = `Fundraising target for ${name} · add your amount`;
-    setSlides(next); setActive(0); setGenerating(false); setShowBrief(false);
-    notify('Your editable pitch deck is ready.');
+    try {
+      const response = await fetch('/api/generate-deck', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ company, brief, audience })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not generate your deck.');
+      if (!Array.isArray(data.slides) || data.slides.length < 5) throw new Error('The AI returned an incomplete deck. Please try again.');
+      setSlides(data.slides);
+      setActive(0);
+      setShowBrief(false);
+      notify('Your AI-generated pitch deck is ready.');
+    } catch (error) {
+      notify(error.message || 'Generation failed. Check your API key and server.');
+    } finally {
+      setGenerating(false);
+    }
   };
   const addSlide = () => { setSlides(old=>[...old,{type:'New slide',title:'Add your big idea here.',kicker:'NEW SECTION',bullets:['First supporting point','Second supporting point','Evidence or next step'],note:'Add speaker notes for your presentation.'}]); setActive(slides.length); };
   const removeSlide = () => { if(slides.length<=1) return; setSlides(old=>old.filter((_,i)=>i!==active)); setActive(Math.max(0,active-1)); };

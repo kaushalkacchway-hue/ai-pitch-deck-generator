@@ -1,9 +1,13 @@
 import 'dotenv/config';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import OpenAI from 'openai';
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const distPath = path.resolve(__dirname, '../dist');
 app.use(express.json({ limit: '20kb' }));
 
 const requestCounts = new Map();
@@ -64,6 +68,12 @@ app.post('/api/generate-deck', basicRateLimit, async (req, res) => {
   }
 });
 
-app.listen(port, () => {
+// Serve the built Vite frontend from the same Render web service.
+app.use(express.static(distPath));
+app.get('*', (_req, res) => {
+  res.sendFile(path.join(distPath, 'index.html'));
+});
+
+app.listen(port, '0.0.0.0', () => {
   console.log(`Pitchcraft API server listening on http://localhost:${port}`);
 });
